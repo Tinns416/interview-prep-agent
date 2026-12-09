@@ -1,0 +1,61 @@
+{
+  "说明": "公共知识库语料来源清单。仅收录公开可访问的开源/教学仓库，license 字段记录出处许可；个人学习用途。可用环境变量覆盖端点：CORPUS_GH_API_PREFIX（默认 https://api.github.com）、CORPUS_GH_RAW_PREFIX（默认 https://raw.githubusercontent.com），国内网络受限时可指向加速镜像。顺序按网络可达性排列，前面的源已验证可稳定下载。",
+  "sources": [
+    {
+      "id": "interview-python",
+      "repo": "taizilongxu/interview_python",
+      "ref": "master",
+      "path_glob": "*.md",
+      "license": "未标注许可（个人学习用途）",
+      "category": "python"
+    },
+    {
+      "id": "advanced-java",
+      "repo": "doocs/advanced-java",
+      "ref": "main",
+      "path_glob": "docs/**/*.md",
+      "license": "CC BY-NC-SA 4.0",
+      "category": "system-design"
+    },
+    {
+      "id": "doocs-jvm",
+      "repo": "doocs/jvm",
+      "ref": "main",
+      "path_glob": "docs/**/*.md",
+      "license": "CC BY-NC-SA 4.0",
+      "category": "java-jvm"
+    },
+    {
+      "id": "cs-notes",
+      "repo": "CyC2018/CS-Notes",
+      "ref": "master",
+      "path_glob": "docs/**/*.md",
+      "license": "CC BY-NC-SA 4.0",
+      "category": "cs-basics"
+    },
+    {
+      "id": "langgraph-docs",
+      "repo": "langchain-ai/langgraph",
+      "ref": "main",
+      "path_glob": "docs/**/*.md",
+      "license": "MIT",
+      "category": "agent"
+    },
+    {
+      "id": "llm-cookbook",
+      "repo": "datawhalechina/llm-cookbook",
+      "ref": "main",
+      "path_glob": "content/**/*.md",
+      "license": "CC BY-NC-SA 4.0",
+      "category": "llm"
+    },
+    {
+      "id": "prompt-engineering",
+      "repo": "datawhalechina/prompt-engineering-for-developers",
+      "ref": "main",
+      "path_glob": "content/**/*.md",
+      "license": "CC BY-NC-SA 4.0",
+      "category": "llm"
+    }
+  ]
+}

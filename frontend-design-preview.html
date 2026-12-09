@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Console · 前端重设计预览</title>
+<style>
+/* ===========================================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES (frontend-slides)
+   =========================================================== */
+html, body { height: 100%; overflow-x: hidden; }
+html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.slide {
+  width: 100vw; height: 100vh; height: 100dvh; overflow: hidden;
+  scroll-snap-align: start; position: relative;
+}
+.slide-content {
+  position: relative; z-index: 2;
+  height: 100%; width: 100%;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: clamp(1rem, 4vw, 3.5rem);
+}
+:root{
+  --bg:#0b0b0f;
+  --fg:#f5f5f7;
+  --ink-rgba:255,255,255;
+  --accent:#9C3EE8;
+  --accent2:#02AB55;
+  --gold:#F5A623;
+}
+/* ---------- Ambient glass background ---------- */
+body{ background: linear-gradient(140deg,#050510 0%,#12121c 45%,#0b1a18 100%); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; }
+.a-bg{ position:fixed; inset:-10%; z-index:0; filter:blur(60px); opacity:.75; pointer-events:none; transform:translateZ(0); }
+.a-bg span{ position:absolute; border-radius:50%; }
+.b1{ width:38vw; height:38vw; left:-6%; top:6%; background:radial-gradient(circle,#9C3EE8cc,#9C3EE800 68%); animation:drift 22s ease-in-out infinite alternate; }
+.b2{ width:42vw; height:42vw; right:-8%; top:16%; background:radial-gradient(circle,#02AB55cc,#02AB5500 66%); animation:drift 26s ease-in-out infinite alternate-reverse; }
+.b3{ width:30vw; height:30vw; left:24%; bottom:-12%; background:radial-gradient(circle,#F5A62399,#F5A62300 66%); animation:drift 30s ease-in-out infinite alternate; }
+@keyframes drift{ 0%{transform:translate(0,0) scale(1);} 100%{transform:translate(4vw,-4vh) scale(1.12);} }
+.grain{ position:fixed; inset:0; z-index:1; opacity:.05; pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E"); }
+
+/* ---------- Glass recipe ---------- */
+.glass{
+  position:relative;
+  background:linear-gradient(150deg,rgba(var(--ink-rgba),.13),rgba(var(--ink-rgba),.05));
+  -webkit-backdrop-filter:blur(26px) saturate(170%);
+  backdrop-filter:blur(26px) saturate(170%);
+  border:1px solid rgba(var(--ink-rgba),.18);
+  border-top:1px solid rgba(var(--ink-rgba),.28);
+  box-shadow:0 26px 60px -22px rgba(0,0,0,.6), inset 0 1px 0 rgba(var(--ink-rgba),.22);
+  border-radius:28px;
+}
+.glass-inset{
+  background:rgba(var(--ink-rgba),.06);
+  border:1px solid rgba(var(--ink-rgba),.12);
+  border-radius:16px;
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+
+/* ---------- Type ---------- */
+.eyebrow{ font-size:clamp(.6rem,1vw,.8rem); letter-spacing:.28em; text-transform:uppercase; color:#8b8b94; font-weight:600; }
+.h-title{ font-size:clamp(1.7rem,5vw,4rem); font-weight:700; letter-spacing:-.03em; line-height:1.02; }
+.h-title b{ background:linear-gradient(120deg,#b06dff,#02AB55 70%,#F5A623); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.h-sub{ font-size:clamp(.85rem,1.6vw,1.2rem); color:#b9b9c2; margin-top:.6rem; font-weight:400; }
+.h2{ font-size:clamp(1.1rem,2.6vw,1.9rem); font-weight:650; letter-spacing:-.02em; }
+
+/* ---------- Nav ---------- */
+.nav{ position:fixed; left:0; right:0; bottom:22px; z-index:40; display:flex; justify-content:center; align-items:center; gap:18px; }
+.nav .pill{ display:flex; align-items:center; gap:12px; padding:9px 16px; border-radius:999px; }
+.nav button{ background:rgba(var(--ink-rgba),.08); color:var(--fg); border:1px solid rgba(var(--ink-rgba),.16); width:44px; height:44px; border-radius:50%; font-size:16px; cursor:pointer; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); transition:.3s; }
+.nav button:hover{ background:rgba(var(--ink-rgba),.18); transform:translateY(-1px); }
+.nav .counter{ font-size:.75rem; color:#9b9ba6; font-variant-numeric:tabular-nums; letter-spacing:.08em; }
+.dotsNav{ display:flex; gap:7px; }
+.dotsNav span{ width:7px; height:7px; border-radius:50%; background:rgba(var(--ink-rgba),.22); transition:.3s; }
+.dotsNav span.on{ width:22px; border-radius:99px; background:linear-gradient(90deg,#b06dff,#02AB55); }
+.kbd{ position:fixed; right:24px; bottom:26px; z-index:40; font-size:.72rem; color:#7c7c86; display:flex; gap:8px; }
+.kbd kbd{ background:rgba(var(--ink-rgba),.06); border:1px solid rgba(var(--ink-rgba),.14); border-radius:6px; padding:3px 8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.7rem; }
+
+/* ---------- Reveal ---------- */
+.reveal{ opacity:0; transform:translateY(26px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.on{ opacity:1; transform:none; }
+
+/* ---------- Tag chips ---------- */
+.tag{ display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:99px; font-size:clamp(.62rem,1vw,.8rem); color:#e6e6ee; background:rgba(var(--ink-rgba),.08); border:1px solid rgba(var(--ink-rgba),.16); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+.tag i{ width:7px; height:7px; border-radius:50%; }
+
+/* ---------- Swatches / prompt cards ---------- */
+.sw{ width:clamp(40px,5vw,60px); height:clamp(40px,5vw,60px); border-radius:16px; background:var(--c); position:relative; box-shadow:0 14px 26px -10px currentColor; }
+.sw::after{ content:""; position:absolute; inset:0; border-radius:16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -8px 16px rgba(0,0,0,.22); }
+.prompt{ padding:14px 16px; border-radius:16px; cursor:pointer; transition:.25s; text-align:left; }
+.prompt b{ font-size:.85rem; font-weight:600; } .prompt span{ display:block; margin-top:3px; font-size:.72rem; }
+.prompt:hover{ background:rgba(var(--ink-rgba),.1); transform:translateY(-2px); }
+
+/* ---------- Shared block layout (per-slide orientation) ---------- */
+.row{ display:flex; gap:clamp(1rem,2.6vw,2.4rem); align-items:center; }
+.col{ display:flex; flex-direction:column; gap:clamp(.8rem,1.6vw,1.6rem); }
+.muted{ color:#9b9ba6; font-size:clamp(.7rem,1.2vw,.95rem); line-height:1.55; }
+.lead{ max-width:54ch; }
+.divider{ height:1px; background:rgba(var(--ink-rgba),.12); margin:clamp(.6rem,1.4vw,1.2rem) 0; }
+
+/* ============================================================
+   THE APP MOCKUP (Apple glass chat UI)
+   ============================================================ */
+.app{
+  position:relative; width:100%; border-radius:30px; overflow:hidden; margin-top:clamp(.8rem,2vw,1.6rem);
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.14);
+}
+.app-bar{ display:flex; align-items:center; gap:10px; padding:13px 16px; border-radius:30px 30px 0 0; }
+.traffic{ display:flex; gap:7px; }
+.traffic i{ width:11px; height:11px; border-radius:50%; }
+.traffic i:nth-child(1){ background:#FF5F57; } .traffic i:nth-child(2){ background:#FEBC2E; } .traffic i:nth-child(3){ background:#28C840; }
+.app-frame{ display:flex; }
+
+/* ---- Sidebar ---- */
+.side{ width:248px; min-width:248px; display:flex; flex-direction:column; gap:12px; padding:14px; border-right:1px solid rgba(var(--ink-rgba),.1); }
+.logo{ display:flex; align-items:center; gap:10px; padding:2px 4px; }
+.logo .orb{ width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-size:15px;
+  background:linear-gradient(140deg,#b06dff,#02AB55); box-shadow:0 8px 20px -6px rgba(156,62,232,.8); }
+.logo b{ font-size:.95rem; letter-spacing:-.01em; }
+.logo small{ display:block; font-size:.66rem; color:#8b8b94; font-weight:400; }
+.new-btn{ display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 12px; border-radius:14px; font-size:.83rem; font-weight:600; color:#fff; cursor:pointer; transition:.3s;
+  background:linear-gradient(135deg,#9C3EE8,#02AB55); box-shadow:0 10px 24px -8px rgba(156,62,232,.7); }
+.new-btn:hover{ filter:brightness(1.08); }
+.search{ display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:.8rem; color:#8b8b94; }
+.search svg{ width:15px; height:15px; }
+.side-group .g-title{ font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:#7c7c86; padding:8px 6px 4px; }
+.item{ display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; font-size:.82rem; cursor:pointer; background:transparent; transition:.2s; }
+.item:hover{ background:rgba(var(--ink-rgba),.07); }
+.item.on{ background:rgba(var(--ink-rgba),.1); box-shadow:inset 0 0 0 1px rgba(var(--ink-rgba),.14); }
+.item .ic{ width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:.72rem; background:rgba(var(--ink-rgba),.09); flex:none; }
+.item .t{ flex:1; min-width:0; }
+.item .t b{ display:block; font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.item .t span{ display:block; font-size:.68rem; color:#8b8b94; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.item .time{ font-size:.62rem; color:#7c7c86; flex:none; }
+.side-foot{ margin-top:auto; padding:10px 12px; display:flex; align-items:center; gap:9px; font-size:.78rem; color:#9b9ba6; }
+.side-foot .dot{ width:8px; height:8px; border-radius:50%; background:#02AB55; box-shadow:0 0 0 4px rgba(2,171,85,.18); }
+
+/* ---- Main chat ---- */
+.main{ flex:1; display:flex; flex-direction:column; min-width:0; }
+.chat-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px; border-bottom:1px solid rgba(var(--ink-rgba),.1); }
+.chat-top .t b{ display:block; font-size:.9rem; }
+.chat-top .t span{ font-size:.72rem; color:#8b8b94; }
+.chat-top .acts{ display:flex; gap:8px; }
+.iconbtn{ width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(var(--ink-rgba),.06); border:1px solid rgba(var(--ink-rgba),.12); cursor:pointer; font-size:.85rem; }
+.iconbtn svg{ width:16px; height:16px; }
+.status-pill{ font-size:.66rem; padding:4px 10px; border-radius:99px; color:#cdeee0; background:rgba(2,171,85,.2); border:1px solid rgba(2,171,85,.4); display:flex; align-items:center; gap:5px; }
+.status-pill i{ width:6px; height:6px; border-radius:50%; background:#02AB55; animation:blink 1.1s infinite; }
+@keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.35} }
+
+.messages{ flex:1; overflow:hidden; display:flex; flex-direction:column; gap:14px; padding:18px; }
+.msg{ display:flex; gap:10px; }
+.msg .av{ width:32px; height:32px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:14px; }
+.msg.user{ justify-content:flex-end; }
+.msg.user .av{ order:2; background:linear-gradient(135deg,#b06dff,#7c2fd0); box-shadow:0 6px 16px -4px rgba(124,47,208,.7); }
+.msg.ai .av{ background:linear-gradient(135deg,#02AB55,#04703a); box-shadow:0 6px 16px -4px rgba(2,171,85,.7); }
+.bubble{ max-width:78%; padding:11px 15px; border-radius:18px; font-size:clamp(.72rem,1.1vw,.9rem); line-height:1.55; }
+.msg.user .bubble{ border-top-right-radius:6px; background:linear-gradient(160deg,rgba(160,110,255,.32),rgba(156,62,232,.2)); border:1px solid rgba(176,109,255,.35); color:#f3f0ff; }
+.msg.ai .bubble{ border-top-left-radius:6px; background:rgba(var(--ink-rgba),.06); border:1px solid rgba(var(--ink-rgba),.14); }
+.bubble b{ font-weight:600; } .bubble .hl{ color:#02AB55; font-weight:600; }
+
+/* reasoning collapsible */
+.reason{ display:flex; align-items:center; gap:8px; font-size:.72rem; color:#9c9ca6; padding:8px 12px; border-radius:12px; background:rgba(var(--ink-rgba),.05); border:1px solid rgba(var(--ink-rgba),.1); cursor:pointer; margin-bottom:8px; }
+.reason .arr{ transition:.3s; font-size:.6rem; }
+.reason.open .arr{ transform:rotate(90deg); }
+.reason .dots i{ width:5px; height:5px; border-radius:50%; background:#9C3EE8; display:inline-block; margin-left:3px; animation:driftDot 1.4s infinite; }
+.reason .dots i:nth-child(2){ animation-delay:.2s;} .reason .dots i:nth-child(3){ animation-delay:.4s;}
+@keyframes driftDot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+
+/* streaming caret */
+.caret{ display:inline-block; width:2px; height:1em; margin-left:2px; vertical-align:-.15em; background:var(--accent2); animation:caret 1s steps(1) infinite; }
+@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+/* typing */
+.typing{ display:inline-flex; gap:4px; align-items:center; padding:4px 2px; }
+.typing i{ width:6px; height:6px; border-radius:50%; background:#02AB55; animation:bounce 1.3s infinite; }
+.typing i:nth-child(2){ animation-delay:.18s;} .typing i:nth-child(3){ animation-delay:.36s;}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+
+/* meta bar under stream */
+.meta{ display:flex; align-items:center; gap:10px; margin-top:8px; font-size:.68rem; color:#8b8b94; }
+.meta .pill{ padding:3px 9px; border-radius:99px; background:rgba(var(--ink-rgba),.07); border:1px solid rgba(var(--ink-rgba),.12); }
+
+/* tool call card */
+.tool{ margin-top:8px; display:flex; flex-direction:column; gap:8px; padding:11px 12px; border-radius:14px; background:rgba(var(--ink-rgba),.05); border:1px solid rgba(var(--ink-rgba),.12); }
+.tool .line{ display:flex; align-items:center; gap:8px; font-size:.74rem; }
+.tool .nm{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.72rem; font-weight:600; }
+.tool .ic{ width:20px; height:20px; border-radius:6px; display:grid; place-items:center; font-size:.6rem; }
+.tool .flow{ display:flex; align-items:center; gap:6px; font-size:.64rem; color:#8b8b94; }
+.tool .flow .s2w{ display:inline-flex; align-items:center; gap:5px; }
+.tool .flow .s2w em{ font-style:normal; font-size:.6rem; padding:2px 7px; border-radius:99px; border:1px solid rgba(var(--ink-rgba),.18); }
+.tool .args{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.64rem; color:#b9b9c2; background:rgba(0,0,0,.22); border:1px solid rgba(var(--ink-rgba),.08); padding:6px 9px; border-radius:9px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ok{ color:#02AB55; } .err{ color:#FF5F57; }
+
+/* composer */
+.composer{ margin:0 18px 16px; display:flex; align-items:flex-end; gap:10px; padding:10px 12px; border-radius:18px; }
+.composer .plus{ flex:none; } .composer .field{ flex:1; }
+.composer .field .ph{ font-size:.82rem; color:#8b8b94; }
+.composer .send{ width:36px; height:36px; flex:none; border-radius:12px; display:grid; place-items:center; color:#fff; cursor:pointer;
+  background:linear-gradient(135deg,#9C3EE8,#02AB55); box-shadow:0 8px 18px -6px rgba(156,62,232,.7); }
+.composer .send svg{ width:16px; height:16px; }
+
+/* approval overlay (HITL) */
+.modal-wrap{ position:absolute; inset:0; z-index:30; display:grid; place-items:center; background:rgba(5,5,12,.38); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+.modal{ width:min(460px,88%); padding:22px; border-radius:24px; animation:pop .45s cubic-bezier(.2,.9,.25,1.2); }
+.modal .head{ display:flex; align-items:center; gap:12px; }
+.shield{ width:46px; height:46px; flex:none; border-radius:14px; display:grid; place-items:center; font-size:22px; background:rgba(245,166,35,.18); border:1px solid rgba(245,166,35,.4); box-shadow:0 10px 24px -8px rgba(245,166,35,.5); }
+.modal .head b{ font-size:1rem; } .modal .head span{ display:block; font-size:.72rem; color:#c9a86a; font-weight:400; }
+.modal .why{ font-size:.78rem; color:#b9b9c2; line-height:1.5; margin-top:12px; }
+.argbox{ margin-top:14px; padding:10px 12px; border-radius:14px; font-family:ui-monospace,Menlo,monospace; font-size:.7rem; color:#ffe9c4; background:rgba(245,166,35,.08); border:1px solid rgba(245,166,35,.3); }
+.btnrow{ display:flex; gap:10px; margin-top:18px; }
+.btn{ flex:1; padding:11px; border-radius:13px; font-size:.84rem; font-weight:600; cursor:pointer; border:none; transition:.2s; }
+.btn.primary{ background:linear-gradient(135deg,#F5A623,#e8891c); color:#1c1201; }
+.btn.ghost{ background:rgba(var(--ink-rgba),.06); color:#e6e6ee; border:1px solid rgba(var(--ink-rgba),.16); }
+.btn:hover{ filter:brightness(1.08); transform:translateY(-1px); }
+@keyframes pop{ from{ opacity:0; transform:scale(.92) translateY(10px);} to{ opacity:1; transform:none;} }
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:.01ms !important; transition-duration:.18s !important; }
+  html{ scroll-behavior:auto; }
+  .reveal{ opacity:1; transform:none; }
+}
+@media (max-height:700px){
+  .slide-content{ padding: clamp(.7rem,2.4vw,1.6rem); }
+  .h-title{ font-size:clamp(1.4rem,4vw,2.6rem); }
+  .side{ width:200px; min-width:200px; gap:8px; padding:10px;}
+  .messages{ gap:9px; padding:12px; }
+  .bubble{ font-size:.72rem; }
+}
+@media (max-width:820px){ .side{ display:none; } .app-frame .side{ display:flex; } }
+.nav-dots,.kbd{display:none;}
+@media (min-width:640px){.nav-dots{display:flex;} }
+</style>
+</head>
+<body>
+<div class="a-bg"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<div class="grain"></div>
+
+<!-- ============ SLIDE 1 · COVER ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">Frontend Redesign &middot; Design Preview</div>
+    <h1 class="h-title" style="margin-top:.6rem">Agent Console<br><b>玻璃拟态 · 高保真界面</b></h1>
+    <p class="h-sub">基于 FastHTML + LangGraph 的多代理对话台 · SSE 流式 / 工具透明 / HITL 人工审核 / 全链路追踪</p>
+    <div style="margin-top:1.6rem;display:flex;gap:10px;flex-wrap:wrap">
+      <span class="tag"><i style="background:#9C3EE8"></i>推理可视</span>
+      <span class="tag"><i style="background:#02AB55"></i>流式输出</span>
+      <span class="tag"><i style="background:#F5A623"></i>人工审核</span>
+      <span class="tag"><i style="background:#3aa0ff"></i>深色模式</span>
+    </div>
+    <div class="divider" style="margin:1.6rem 0"></div>
+    <p class="muted lead">Apple 玻璃质感 · 全屏每屏一视口 · 半透 + 柔和反光的高质感对话界面</p>
+  </div>
+</section>
+
+<!-- ============ SLIDE 2 · DESIGN SYSTEM ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">01 · Design Tokens</div>
+    <h2 class="h2" style="margin:.5rem 0">设计系统</h2>
+    <div class="col" style="gap:clamp(1rem,2.6vw,2rem)">
+      <div class="glass" style="padding:clamp(1rem,2.4vw,1.8rem)">
+        <div class="row" style="flex-wrap:wrap">
+          <div class="swgroup">
+            <div class="muted" style="margin-bottom:.5rem">主色 · Primary</div>
+            <div style="display:flex;gap:10px">
+              <div class="sw" style="--c:#9C3EE8"></div>
+              <div class="sw" style="--c:#02AB55"></div>
+              <div class="sw" style="--c:#F5A623"></div>
+              <div class="sw" style="--c:#3aa0ff"></div>
+              <div class="sw" style="--c:#FF5F57"></div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:220px">
+            <div class="muted" style="margin-bottom:.5rem">玻璃表面 · Surface</div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <div style="width:66px;height:66px;border-radius:16px;background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.18)"></div>
+              <div style="width:66px;height:66px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)"></div>
+              <div style="width:66px;height:66px;border-radius:999px;background:linear-gradient(135deg,#9C3EE8,#02AB55);box-shadow:0 10px 22px -8px rgba(156,62,232,.7)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="gap:clamp(.8rem,2vw,1.6rem)">
+        <div class="glass-inset" style="flex:1;padding:14px 16px">
+          <div class="muted" style="margin-bottom:.4rem">圆角 · Radius</div>
+          <div style="font-size:.78rem">按钮 13 · 卡片 16 · 气泡 18 · 大面板 28 · 胶囊 999</div>
+        </div>
+        <div class="glass-inset" style="flex:1;padding:14px 16px">
+          <div class="muted" style="margin-bottom:.4rem">模糊 · Blur</div>
+          <div style="font-size:.78rem">表层 blur(10) · 主面板 blur(26) saturate(170%) · 叠加遮罩 blur(8)</div>
+        </div>
+        <div class="glass-inset" style="flex:1;padding:14px 16px">
+          <div class="muted" style="margin-bottom:.4rem">字阶 · Type</div>
+          <div style="font-size:.78rem">SF System / —apple-system · 代码 JetBrains Mono</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 3 · LAYOUT ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">02 · Information Architecture</div>
+    <h2 class="h2" style="margin:.5rem 0">整体布局</h2>
+    <div class="app glass">
+      <div class="app-bar glass-inset" style="border-radius:0">
+        <div class="traffic"><i></i><i></i><i></i></div>
+        <div class="status-pill"><i></i>agent · 运行中</div>
+      </div>
+      <div class="app-frame">
+        <div class="side" style="background:rgba(var(--ink-rgba),.03)">
+          <div class="logo"><div class="orb">⌬</div><div><b>Agent Console</b><small>Supervisor · Worker</small></div></div>
+          <div class="new-btn">+ &nbsp;新对话</div>
+          <div class="search glass-inset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>搜索会话</div>
+          <div class="side-group">
+            <div class="g-title">今天</div>
+            <div class="item on"><div class="ic">🧠</div><div class="t"><b>改造定价系统的 BOM 逻辑</b><span>主管已拆分为 3 个子任务…</span></div><div class="time">12:4</div></div>
+            <div class="item"><div class="ic">📊</div><div class="t"><b>对比 LangGraph 与新方案</b><span>已生成对比表格</span></div><div class="time">11:2</div></div>
+          </div>
+          <div class="side-group"><div class="g-title">昨天</div>
+            <div class="item"><div class="ic">🔧</div><div class="t"><b>ERC 审批流程设计</b><span>等待人工审核</span></div><div class="time">昨</div></div>
+          </div>
+          <div class="side-foot glass-inset"><span class="dot"></span>LangSmith 已启动 · <b style="color:#9c9ca6;font-weight:500">3</b> 个 agent</div>
+        </div>
+        <div class="main">
+          <div class="chat-top">
+            <div class="t"><b>定价系统 · BOM 逻辑改造</b><span>Supervisor → Worker · 12 条消息</span></div>
+            <div class="acts">
+              <div class="iconbtn" title="追踪"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg></div>
+              <div class="iconbtn" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></div>
+              <div class="iconbtn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></div>
+            </div>
+          </div>
+          <div class="messages">
+            <div class="msg ai"><div class="av">⌬</div>
+              <div class="bubble" style="width:78%">
+                <b>主管（Supervisor）</b>收到需求，正在拆解任务。子任务①需要调用定价引擎，②需要写入 ERC，③生成对比报告。<span class="hl">②需要人工审批</span>。
+                <div class="reason open"><span class="arr">▶</span>推理过程<span class="dots"><i></i><i></i><i></i></span></div>
+              </div>
+            </div>
+            <div class="tool" style="width:78%">
+              <div class="line"><span class="ic" style="background:rgba(2,171,85,.18)">🔧</span><span class="nm ok">price_engine</span><span class="flow" style="margin-left:auto"><span class="s2w"><em style="color:#9C3EE8">Supervisor</em>→<em style="color:#02AB55">Worker</em></span></span></div>
+              <div class="args">{"sku":"A-2049","price":2599,"region":"CN"}</div>
+            </div>
+          </div>
+          <div class="composer glass-inset">
+            <div class="plus iconbtn">+</div>
+            <div class="field"><div class="ph">输入消息…（Enter 发送 · Shift+Enter 换行）</div></div>
+            <div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:1rem;font-size:.72rem">侧边栏可拖拽改宽 · 顶部含状态徽标 / 追踪 / 深色切换</div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 4 · SIDEBAR ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">03 · Sidebar</div>
+    <h2 class="h2" style="margin:.5rem 0">侧边栏 · 会话与导航</h2>
+    <div class="row">
+      <div class="glass" style="padding:22px;width:min(520px,52%)">
+        <div class="logo"><div class="orb">⌬</div><div><b>Agent Console</b><small>Supervisor · Worker</small></div></div>
+        <div class="new-btn" style="margin:14px 0 12px">+ &nbsp;新对话</div>
+        <div class="search glass-inset" style="margin-bottom:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>搜索会话、任务或工具…</div>
+        <div class="side-group"><div class="g-title">今天</div>
+          <div class="item on"><div class="ic">🧠</div><div class="t"><b>改造定价系统的 BOM 逻辑</b><span>主管已拆分为 3 个子任务…</span></div><div class="time">12:4</div></div>
+          <div class="item"><div class="ic">📊</div><div class="t"><b>对比 LangGraph 与新方案</b><span>已生成对比表格</span></div><div class="time">11:2</div></div>
+        </div>
+        <div class="side-group"><div class="g-title">昨日</div>
+          <div class="item"><div class="ic">🔧</div><div class="t"><b>ERC 审批流程设计</b><span>等待人工审核 · 敏感操作</span></div><div class="time">昨</div></div>
+          <div class="item"><div class="ic">📄</div><div class="t"><b>竞品定价分析</b><span>已完成 · 4 条工具调用</span></div><div class="time">昨</div></div>
+        </div>
+        <div class="side-foot glass-inset"><span class="dot"></span>LangSmith · all traces available</div>
+      </div>
+      <div class="col" style="flex:1">
+        <div class="glass-inset" style="padding:16px 18px">
+          <b style="font-size:.9rem">导航要点</b>
+          <ul style="margin-top:.7rem;display:flex;flex-direction:column;gap:9px;list-style:none">
+            <li class="muted" style="display:flex;gap:8px"><span style="color:#9C3EE8">●</span> 按日期分组，最新会话置顶</li>
+            <li class="muted" style="display:flex;gap:8px"><span style="color:#02AB55">●</span> 会话内嵌「主管拆分 / 待审批 / 工具调用数」预览</li>
+            <li class="muted" style="display:flex;gap:8px"><span style="color:#F5A623">●</span> 敏感操作会标「待审批」琥珀徽记</li>
+            <li class="muted" style="display:flex;gap:8px"><span style="color:#3aa0ff">●</span> 底部常驻 LangSmith 追踪状态</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 5 · EMPTY STATE ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">04 · Empty State</div>
+    <h2 class="h2" style="margin:.5rem 0">空状态 · 开场引导</h2>
+    <div class="app glass">
+      <div style="padding:clamp(1.4rem,3vw,3rem);text-align:center;display:flex;flex-direction:column;align-items:center">
+        <div class="orb" style="width:64px;height:64px;border-radius:20px;font-size:30px;background:linear-gradient(135deg,#b06dff,#02AB55);display:grid;place-items:center;box-shadow:0 18px 40px -12px rgba(156,62,232,.7)">⌬</div>
+        <h3 style="font-size:clamp(1.2rem,2.4vw,1.8rem);font-weight:640;margin:.9rem 0 .4rem;letter-spacing:-.02em">今天想做什么？</h3>
+        <p class="muted">交给 Supervisor 指挥专业化 Worker，全程可追踪、可审核。</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px">
+          <span class="tag"><i style="background:#9C3EE8"></i>推理可视</span>
+          <span class="tag"><i style="background:#02AB55"></i>工具透明</span>
+          <span class="tag"><i style="background:#F5A623"></i>人工审核</span>
+          <span class="tag"><i style="background:#3aa0ff"></i>LangSmith</span>
+        </div>
+        <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;max-width:900px;margin-top:clamp(1.2rem,2.4vw,2rem)">
+          <div class="prompt glass-inset"><b>📊 分析定价</b><span class="muted">让 Worker 生成 BOM 成本对比报表</span></div>
+          <div class="prompt glass-inset"><b>🔧 改造流程</b><span class="muted">拆分任务，部分节点提交人工审核</span></div>
+          <div class="prompt glass-inset"><b>🧪 对比方案</b><span class="muted">调用多个 Worker 并行方案 PK</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 6 · CONVERSATION / STREAMING ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">05 · Conversation · Streaming</div>
+    <h2 class="h2" style="margin:.5rem 0">对话视图 · 流式输出</h2>
+    <div class="app glass">
+      <div class="app-bar glass-inset" style="border-radius:0"><div class="traffic"><i></i><i></i><i></i></div>
+        <div class="status-pill"><i></i>正在生成…</div>
+        <div style="margin-left:auto;font-size:.7rem;color:#9b9ba6">已流式输出 486 tokens</div>
+      </div>
+      <div class="main">
+        <div class="messages">
+          <div class="msg user"><div class="bubble">请把 CH-CN-509 的定价改为 2599，并同步 ERC 记录。</div><div class="av">U</div></div>
+          <div class="msg ai"><div class="av">⌬</div>
+            <div class="col" style="width:78%;gap:8px">
+              <div class="reason"><span class="arr">▶</span>推理过程<span class="dots"><i></i><i></i><i></i></span><span style="margin-left:auto;font-size:.62rem;color:#02AB55">thinking…</span></div>
+              <div class="bubble" style="width:100%">好的，已定位定价条目 <span class="hl">CH-CN-509 → ¥2599</span>。我会先校验 BOM 依赖，再调用定价引擎，最后写回 ERC——其中 ERC 写入命中敏感策略，会<strong>请求你审批</strong>。<span class="caret"></span></div>
+              <div class="tool">
+                <div class="line"><span class="ic" style="background:rgba(2,171,85,.18)">🔧</span><span class="nm ok">pricing_validation</span><span class="flow"><span class="s2w"><em style="color:#9C3EE8">Supervisor</em>→<em style="color:#02AB55">Worker</em></span></span><span style="margin-left:auto;font-size:.62rem" class="ok">✓ 通过</span></div>
+                <div class="args">{"sku":"CH-CN-509","bom":"v3"} · exit: 0</div>
+                <div class="line"><span class="ic" style="background:rgba(156,62,232,.18)">⌨</span><span class="nm" style="color:#c49bff">price_engine</span><span style="margin-left:auto;font-size:.62rem;color:#c49bff">○ 调用中</span></div>
+              </div>
+              <div class="meta"><span class="pill">⌨ price_engine</span><span class="pill">≈ 2599</span><span class="pill" style="color:#02AB55">● live</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="composer glass-inset" style="margin-bottom:14px">
+          <div class="plus iconbtn">+</div>
+          <div class="field"><div class="ph"><span class="typing"><i></i><i></i><i></i></span>&nbsp;输入消息…</div></div>
+          <div class="iconbtn">⏹</div><div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:1rem;font-size:.72rem">推理折叠 + 流式光标 + Token 计数 + 工具调用卡实时状态</div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 7 · STOP / RESUME ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">06 · Stream Controls</div>
+    <h2 class="h2" style="margin:.5rem 0">流式控制 · 停止 / 继续</h2>
+    <div class="row" style="align-items:stretch">
+      <div class="glass" style="flex:1;padding:18px">
+        <div class="muted" style="margin-bottom:12px">运行中 · Run <span style="font-family:monospace">8f2e…</span></div>
+        <div class="bubble" style="width:100%">正在执行子任务①的链路……已完成 <span class="hl">2/3</span> 步，下一步调用 ERC Worker。<span class="caret"></span></div>
+        <div class="meta" style="margin-top:12px"><span class="pill">tokens · 312</span><span class="pill ok">● live</span></div>
+        <div class="btn-row" style="display:flex;gap:10px;margin-top:16px">
+          <div class="btn ghost" style="background:rgba(255,95,87,.14);border:1px solid rgba(255,95,87,.4);color:#ffb0aa;flex:1">⏹ 停止生成</div>
+        </div>
+      </div>
+      <div class="glass" style="flex:1;padding:18px;opacity:.86">
+        <div class="muted" style="margin-bottom:12px">已暂停 · Run <span style="font-family:monospace">8f2e…</span></div>
+        <div class="bubble" style="width:100%">流已中止于 <span class="hl">¥2599</span>，可继续生成或编辑指令后重发。</div>
+        <div class="meta" style="margin-top:12px"><span class="pill">已暂停 · 486 tokens</span></div>
+        <div class="btn-row" style="display:flex;gap:10px;margin-top:16px">
+          <div class="btn primary" style="background:linear-gradient(135deg,#9C3EE8,#02AB55);color:#fff;flex:1">▶ 继续生成</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 8 · TOOL CALLS / PIPELINE ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">07 · Tool Transparency</div>
+    <h2 class="h2" style="margin:.5rem 0">工具调用可视化 · Supervisor→Worker</h2>
+    <div class="app glass">
+      <div class="app-bar glass-inset" style="border-radius:0"><div class="traffic"><i></i><i></i><i></i></div><span class="status-pill" style="background:rgba(156,62,232,.2);border-color:rgba(156,62,232,.45);color:#d9c2ff"><i style="background:#9C3EE8"></i>Supervisor 调度中</span></div>
+      <div style="padding:clamp(1rem,2.4vw,1.8rem)">
+        <div class="pipe" style="display:flex;flex-direction:column;gap:12px">
+          <div class="p-row" style="display:flex;gap:14px">
+            <div class="team" style="width:230px;flex:none"><div class="pick" style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;background:rgba(156,62,232,.14);border:1px solid rgba(176,109,255,.4)">
+              <div style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#9C3EE8,#6b1fc0)">◈</div>
+              <div><b style="font-size:.85rem">主管 · Supervisor</b><span class="muted" style="display:block;font-size:.68rem">意图识别 · 任务分发</span></div></div></div>
+            <div class="p-flow" style="flex:1;display:flex;align-items:center;gap:12px;overflow-x:auto">
+              <div class="wl" style="flex:1"><div class="pick" style="padding:12px 14px;border-radius:16px;background:rgba(58,160,255,.12);border:1px solid rgba(58,160,255,.4);min-width:150px">
+                <span class="tag" style="margin-bottom:6px"><i style="background:#3aa0ff"></i>Worker·Pricing</span>
+                <div style="font-size:.72rem">绑定 price_engine</div><div class="ok" style="font-size:.66rem;margin-top:6px">✓ 完成 · 14ms</div></div></div>
+              <div class="wl" style="flex:1"><div class="pick" style="padding:12px 14px;border-radius:16px;background:rgba(2,171,85,.12);border:1px solid rgba(2,171,85,.4);min-width:150px">
+                <span class="tag" style="margin-bottom:6px"><i style="background:#02AB55"></i>Worker·ERC</span>
+                <div style="font-size:.72rem">写回记录 · 敏感</div><div class="err" style="font-size:.66rem;margin-top:6px">⏸ 待人工审批</div></div></div>
+              <div class="wl" style="flex:1;opacity:.55"><div class="pick" style="padding:12px 14px;border-radius:16px;background:rgba(var(--ink-rgba),.06);border:1px solid rgba(var(--ink-rgba),.16);min-width:150px">
+                <span class="tag" style="margin-bottom:6px"><i style="background:#9b9ba6"></i>Worker·Report</span>
+                <div style="font-size:.72rem">生成对比报告</div><div class="muted" style="font-size:.66rem;margin-top:6px">排队中</div></div></div>
+            </div>
+          </div>
+          <div class="tool" style="margin:0">
+            <div class="line"><span class="ic" style="background:rgba(2,171,85,.18)">⬇</span><span class="nm ok">erc.write</span> · 参数含写库意图，命中敏感策略</div>
+            <div class="args">{"action":"write","target":"erc#1042","sku":"CH-CN-509","price":2599,"by":"Supervisor/Worker"} · 需审批</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 9 · HITL APPROVAL ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">08 · Human-in-the-Loop</div>
+    <h2 class="h2" style="margin:.5rem 0">敏感操作 · 人工审核</h2>
+    <div class="app glass">
+      <div class="app-frame" style="position:relative;min-height:300px">
+        <div class="side" style="width:200px;min-width:200px;padding:14px;justify-content:space-between;opacity:.4;background:rgba(var(--ink-rgba),.02)">
+          <div class="logo"><div class="orb">⌬</div><div><b>Agent Console</b></div></div>
+          <div class="muted" style="font-size:.7rem">对话在后台暂停，等待你的决定…</div>
+        </div>
+        <div class="main" style="opacity:.4;padding:14px">
+          <div class="chat-top" style="padding:8px 12px;border:none"><b style="font-size:.78rem">定价系统 · BOM 逻辑改造</b></div>
+          <div class="messages"><div class="bubble" style="width:100%;font-size:.75rem">已走到 ERC 写回步骤，等待审批后继续。</div></div>
+        </div>
+        <div class="modal-wrap">
+          <div class="modal glass" style="background:linear-gradient(150deg,rgba(40,28,4,.82),rgba(20,16,30,.82))">
+            <div class="head">
+              <div class="shield">🛡</div>
+              <div><b>敏感操作 · 请人工审核</b><span>interrupt() · 流程已在此节点暂停</span></div>
+            </div>
+            <div class="why">Worker「ERC」请求将一条修改写入生产记录，参数如下——</div>
+            <div class="argbox">{ "action": "write", "target": "erc#1042", "sku": "CH-CN-509", "price": 2599 }</div>
+            <div class="btnrow">
+              <div class="btn ghost">✕ 拒绝 · 回退</div>
+              <div class="btn primary">✓ 批准执行</div>
+            </div>
+            <div class="muted" style="margin-top:12px;font-size:.66rem;text-align:center">审批后将 resume 该 run 并继续流式输出</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 10 · DARK MODE ============ -->
+<section class="slide" style="background:linear-gradient(140deg,#05050c 0%,#0c0c16 50%,#061411 100%)">
+  <div class="a-bg" style="opacity:.55"><span class="b1" style="opacity:.6"></span><span class="b2" style="opacity:.6"></span></div>
+  <div class="grain"></div>
+  <div class="slide-content reveal">
+    <div class="eyebrow">09 · Dark Mode</div>
+    <h2 class="h2" style="margin:.5rem 0">深色模式 · 同一套玻璃</h2>
+    <div class="app" style="background:linear-gradient(150deg,rgba(255,255,255,.08),rgba(255,255,255,.02));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1)">
+      <div class="app-bar glass-inset" style="border-radius:0"><div class="traffic"><i></i><i></i><i></i></div><span class="status-pill"><i></i>agent · 运行中</span></div>
+      <div class="app-frame">
+        <div class="side" style="background:rgba(255,255,255,.02)">
+          <div class="logo"><div class="orb">⌬</div><div><b>Agent Console</b><small>Supervisor · Worker</small></div></div>
+          <div class="new-btn" style="background:linear-gradient(135deg,#a65bff,#16c97a)">+ &nbsp;新对话</div>
+          <div class="search glass-inset">搜索会话…</div>
+          <div class="item on"><div class="ic">🧠</div><div class="t"><b>定价系统 · BOM 逻辑改造</b></div><div class="time">12:4</div></div>
+        </div>
+        <div class="main">
+          <div class="chat-top"><div class="t"><b>定价系统 · BOM 逻辑改造</b><span>Supervisor → Worker · 12 条消息</span></div><div class="iconbtn" title="深色">🌙</div></div>
+          <div class="messages">
+            <div class="msg user"><div class="bubble" style="background:linear-gradient(160deg,rgba(166,91,255,.34),rgba(156,62,232,.2))">改成 2599，并同步 ERC。</div><div class="av">U</div></div>
+            <div class="msg ai"><div class="av">⌬</div>
+              <div class="col" style="width:78%;gap:8px">
+                <div class="reason"><span class="arr">▶</span>推理过程<span class="dots"><i></i><i></i><i></i></span></div>
+                <div class="bubble" style="width:100%">已将定价更新为 <span class="hl" style="color:#16c97a">¥2599</span> 并写入 ERC 记录。<span class="caret"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="composer glass-inset" style="margin-bottom:14px"><div class="plus iconbtn">+</div><div class="field"><div class="ph">输入消息…</div></div><div class="send" style="background:linear-gradient(135deg,#a65bff,#16c97a)">➤</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:1rem;font-size:.72rem">同一设计令牌自动映射深色变体 · 支持 <code style="font-family:monospace">prefers-color-scheme</code> 自动切换</div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 11 · IMPLEMENTATION MAP ============ -->
+<section class="slide">
+  <div class="slide-content reveal">
+    <div class="eyebrow">10 · Handoff → app.py</div>
+    <h2 class="h2" style="margin:.5rem 0">落地映射 · 就此评审，随后接入代码</h2>
+    <div class="col" style="gap:clamp(.8rem,1.8vw,1.4rem)">
+      <div class="glass" style="padding:clamp(1rem,2vw,1.5rem)">
+        <table style="width:100%;border-collapse:collapse;font-size:clamp(.72rem,1.1vw,.9rem)">
+          <thead><tr><th style="text-align:left;font-size:.68rem;color:#8b8b94;padding:.4rem .5rem">界面状态</th><th style="text-align:left;font-size:.68rem;color:#8b8b94;padding:.4rem .5rem">对应 app.py</th><th style="text-align:left;font-size:.68rem;color:#8b8b94;padding:.4rem .5rem">重设计动作</th></tr></thead>
+          <tbody>
+            <tr><td style="padding:.5rem">布局 / 侧栏 / 搜索</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">conversation · ConversationList</td><td style="padding:.5rem" class="muted">玻璃面板 + 分组 + 空态 + 可拖拽</td></tr>
+            <tr><td style="padding:.5rem">气泡 / 推理折叠</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">ChatMessage</td><td style="padding:.5rem" class="muted">统一令牌 · 主题色 · 折叠动效</td></tr>
+            <tr><td style="padding:.5rem">输入 / 发送态</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">ChatInputBubble</td><td style="padding:.5rem" class="muted">glass 输入盘 + 渐变发送键 + 状态</td></tr>
+            <tr><td style="padding:.5rem">流式 / Token 计数 / Stop</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">_streaming_script</td><td style="padding:.5rem" class="muted">光标动画 · 计数 · 停止/继续样式</td></tr>
+            <tr><td style="padding:.5rem">工具调用卡</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">_streaming_script</td><td style="padding:.5rem" class="muted">S→W 流程 · 状态徽标 · 参数框</td></tr>
+            <tr><td style="padding:.5rem">HITL 审批</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">showApproval</td><td style="padding:.5rem" class="muted">盾牌弹窗 · 批准/拒绝 · 遮罩模糊</td></tr>
+            <tr><td style="padding:.5rem">深色模式</td><td style="padding:.5rem;font-family:monospace;font-size:.74rem;color:#c49bff">custom_styles</td><td style="padding:.5rem" class="muted">Token → CSS 变量 · 自动映射</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="tag"><i style="background:#9C3EE8"></i>保留原有 SSE / HTMX 逻辑</span>
+        <span class="tag"><i style="background:#02AB55"></i>仅重构样式与结构</span>
+        <span class="tag"><i style="background:#F5A623"></i>动效尊重 reduced-motion</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Navigation -->
+<div class="nav">
+  <div class="pill glass">
+    <button id="prev">‹</button>
+    <div class="dotsNav" id="dots"></div>
+    <button id="next">›</button>
+  </div>
+</div>
+<div class="kbd"><kbd>←</kbd><kbd>→</kbd><span>/</span><kbd>滚轮</kbd><kbd>触屏</kbd></div>
+
+<script>
+/* ---------- Slide controller ---------- */
+const slides = Array.from(document.querySelectorAll('.slide'));
+const dotsWrap = document.getElementById('dots');
+let idx = 0;
+function buildDots(){
+  dotsWrap.innerHTML = '';
+  slides.forEach((_,i)=>{ const d=document.createElement('span'); if(i===0)d.className='on'; dotsWrap.appendChild(d); });
+}
+function go(n){
+  idx = Math.max(0, Math.min(slides.length-1, n));
+  slides[idx].scrollIntoView({behavior:'auto'});
+  [...dotsWrap.children].forEach((d,i)=>d.className = i===idx?'on':'');
+  // reveal children
+  slides[idx].querySelectorAll('.reveal').forEach((el,ei)=>setTimeout(()=>el.classList.add('on'),60*ei));
+}
+document.getElementById('prev').onclick=()=>go(idx-1);
+document.getElementById('next').onclick=()=>go(idx+1);
+window.addEventListener('wheel',(e)=>{ if(Math.abs(e.deltaY)<24) return; clearTimeout(window.__wt); window.__wt=setTimeout(()=>go(idx+(e.deltaY>0?1:-1)),18); },{passive:true});
+let touchY=null;
+window.addEventListener('touchstart',e=>touchY=e.touches[0].clientY,{passive:true});
+window.addEventListener('touchend',e=>{ if(touchY===null)return; const dy=touchY-e.changedTouches[0].clientY; if(Math.abs(dy)>50) go(idx+(dy<0?1:-1)); touchY=null; },{passive:true});
+window.addEventListener('keydown',e=>{ if(e.key==='ArrowRight')go(idx+1); if(e.key==='ArrowLeft')go(idx-1); if(e.key==='ArrowDown')go(idx+1); if(e.key==='ArrowUp')go(idx-1); });
+window.addEventListener('hashchange',()=>go(parseInt(location.hash.slice(1)||'0',10)));
+
+window.addEventListener('load',()=>{
+  buildDots();
+  go(0);
+  // IntersectionObserver reveal for safety
+  const io=new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ en.target.classList.add('on'); io.unobserve(en.target);} } ),{threshold:.15});
+  slides.forEach(s=>s.querySelectorAll('.reveal:not(.on)').forEach(el=>io.observe(el)));
+});
+</script>
+</body>
+</html>
